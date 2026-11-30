@@ -175,6 +175,7 @@ from src.theme_history_viz import (
     prepare_theme_history_heatmap_data,
     prepare_theme_history_line_data,
 )
+from src.watch_snapshot_change import build_watch_snapshot_change
 from src.theme_observation_evidence import (
     build_theme_observation_evidence,
     build_theme_research_snapshot,
@@ -1212,6 +1213,18 @@ def main() -> None:
                 st.caption("快照覆盖：" + research_snapshot["history_readiness_label"])
                 if research_snapshot["limitations"]:
                     st.caption("观察限制：" + "；".join(research_snapshot["limitations"][:3]))
+                comparison = build_watch_snapshot_change(
+                    ticks_df, evidence_theme, taxonomy=taxonomy,
+                    theme_mode=evidence['observation_mode'], source_mode=active_source_mode,
+                )
+                if comparison['available']:
+                    st.caption(
+                        f"同日观察：{comparison['previous_time']} {comparison['previous_state']}"
+                        f" → {comparison['current_time']} {comparison['current_state']}"
+                    )
+                    st.caption("仅比较观察状态；累计资金流不作差值。")
+                else:
+                    st.caption(comparison['reason'])
                 daily_brief = render_daily_brief(
                     selected_snapshot_date or header_date, data_status, research_snapshot
                 )
