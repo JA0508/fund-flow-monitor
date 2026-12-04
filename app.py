@@ -1083,8 +1083,6 @@ def main() -> None:
         selected_date=selected_snapshot_date or header_date,
         display_mode=presentation_mode_label,
     )
-    demo_walkthrough_steps = build_demo_walkthrough_steps()
-    screenshot_checklist = build_screenshot_checklist()
 
     render_header(header_date, latest_time)
     real_cache_summary = build_real_cache_summary()
@@ -2042,9 +2040,9 @@ def main() -> None:
 
     with tab_data:
         render_theme_taxonomy_status(taxonomy, taxonomy_warnings, coverage_report, taxonomy_consistency)
-        with st.expander("作品集演示与截图指南", expanded=portfolio_mode):
-            render_demo_walkthrough_cards(demo_walkthrough_steps)
-            render_screenshot_checklist(screenshot_checklist)
+        if st.checkbox("显示作品集演示与截图指南", value=False, key="show_demo_guide"):
+            render_demo_walkthrough_cards(build_demo_walkthrough_steps())
+            render_screenshot_checklist(build_screenshot_checklist())
             st.markdown(
                 "- 推荐使用 SAMPLE 数据来源和作品集演示模式截图，保证可复现。\n"
                 "- 截图指南文件：`docs/screenshots/SCREENSHOT_GUIDE.md`。\n"
