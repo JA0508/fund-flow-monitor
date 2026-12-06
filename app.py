@@ -1025,40 +1025,6 @@ def main() -> None:
     multi_day_trend_pool_df = build_multi_day_trend_pool(multi_day_metrics_df, top_n=12)
     multi_day_sections = split_multi_day_trend_sections(multi_day_trend_pool_df)
     multi_day_summary = build_multi_day_trend_summary(multi_day_trend_pool_df)
-    brief_data_context = build_data_context_summary(
-        selected_date=selected_snapshot_date or header_date,
-        view_status=data_status,
-        snapshot_summary=active_summary,
-        theme_mode_label=theme_mode_label or "原始板块",
-        market_status=market_status,
-    )
-    brief_radar_summary = summarize_theme_radar_for_brief(radar_theme_df)
-    brief_intraday_summary = summarize_intraday_for_brief(intraday_summary, intraday_hotspot_pool_df)
-    brief_daily_theme_df = build_daily_theme_snapshots(
-        active_catalog_df,
-        data_dir=active_catalog_dir,
-        mode=multi_day_mode,
-        source_mode="SAMPLE" if sample_mode else "REAL",
-        as_of_trade_date=selected_snapshot_date or header_date,
-    )
-    brief_multi_day_pool = build_multi_day_trend_pool(
-        calculate_multi_day_theme_metrics(brief_daily_theme_df), top_n=12
-    )
-    brief_multi_day_summary = summarize_multi_day_for_brief(
-        build_multi_day_trend_summary(brief_multi_day_pool), brief_multi_day_pool
-    )
-    brief_holding_summary = summarize_holding_pool_for_brief(fund_summary_df)
-    brief_coverage_summary = summarize_taxonomy_coverage_for_brief(coverage_report, taxonomy_consistency)
-    observation_brief = build_observation_brief(
-        brief_data_context,
-        brief_radar_summary,
-        brief_intraday_summary,
-        brief_multi_day_summary,
-        brief_holding_summary,
-        brief_coverage_summary,
-    )
-    brief_markdown = render_brief_markdown(observation_brief)
-    brief_forbidden_hits = validate_brief_text(brief_markdown)
     snapshot_count = int(active_summary.get("row_count", 0) or 0)
     captured_time_count = int(active_summary.get("captured_time_count", 0) or 0)
     source_label = "演示样例数据" if sample_mode else "真实数据 / 本地缓存"
@@ -1750,288 +1716,327 @@ def main() -> None:
             )
 
     with tab_brief:
-        st.markdown(
-            "<div class='concept-note'>本页将当前主题雷达、日内热点、多日趋势、持仓相关池和主题覆盖审计整合为观察简报。"
-            "内容仅解释已保存或已展示的资金流状态，不预测未来走势，不构成投资建议。观察简报不触发 AKShare 抓取，也不会写入 CSV。</div>",
-            unsafe_allow_html=True,
+        enable_full_brief = st.checkbox(
+            "生成完整研究简报", value=False, key="enable_full_brief",
+            on_change=_research_navigation_changed,
         )
-        brief_template_modes = get_brief_template_modes()
-        default_brief_template = "作品集演示简报" if portfolio_mode else "标准简报"
-        brief_template_mode = st.selectbox(
-            "简报模板选择",
-            brief_template_modes,
-            index=brief_template_modes.index(default_brief_template),
-            key="brief_template_mode",
-            help="模板只影响 Markdown 展示结构，不改变主题雷达、日内热点、多日趋势或持仓相关池的计算结果。",
-        )
-        brief_metadata = build_brief_metadata(
-            selected_snapshot_date or header_date,
-            data_status,
-            theme_mode_label or "原始板块",
-            APP_VERSION,
-            source_label,
-        )
-        extra_brief_sections: list[str] = []
-        brief_theme_options = get_theme_observation_theme_options(watchlist_radar_df, radar_theme_df)
-        radar_selected_theme = st.session_state.get("theme_radar_evidence_theme")
-        brief_theme_index = (
-            brief_theme_options.index(radar_selected_theme)
-            if radar_selected_theme in brief_theme_options
-            else 0
-        )
-        if "brief_provenance_theme" in st.session_state:
-            brief_theme_index = None
-        brief_provenance_theme = (
-            st.selectbox(
-                "选择简报主题证据",
-                brief_theme_options,
-                index=brief_theme_index,
-                key="brief_provenance_theme",
-                on_change=_mark_brief_theme_user_selected,
-                help="首次打开时默认沿用主题雷达当前选择；该选择只决定简报中展示哪一个主题的观察证据，不改变主题雷达或其他计算。",
+        if enable_full_brief:
+            brief_data_context = build_data_context_summary(
+                selected_date=selected_snapshot_date or header_date,
+                view_status=data_status,
+                snapshot_summary=active_summary,
+                theme_mode_label=theme_mode_label or "原始板块",
+                market_status=market_status,
             )
-            if brief_theme_options
-            else None
-        )
-        with st.expander("可选：本地 Warehouse 历史摘要", expanded=False):
-            include_theme_history_brief = st.checkbox(
-                "在简报中附加主题历史摘要",
-                value=False,
-                key="brief_include_theme_history",
-                help="只读读取本地 warehouse 中已有主题历史；不会自动重建 warehouse，也不会写 SQLite 或 CSV。",
-            )
-            st.caption("未勾选时，简报仍会保留当前主题观察、来源口径和可用的扩展证据。")
-        include_extended_brief = st.checkbox(
-            "附加扩展证据（动态、结构、关系与稳健性，耗时较长）",
-            value=False,
-            key="brief_include_extended_evidence",
-        )
-        if brief_provenance_theme:
-            brief_provenance_evidence = build_theme_observation_evidence(
-                raw_latest_df,
-                brief_provenance_theme,
-                theme_mode=theme_mode if display_mode == "基金观察池" else "strict_representative",
-                taxonomy=taxonomy,
-                source_mode=active_source_mode,
-                manifest_df=active_history_manifest_df,
+            brief_radar_summary = summarize_theme_radar_for_brief(radar_theme_df)
+            brief_intraday_summary = summarize_intraday_for_brief(intraday_summary, intraday_hotspot_pool_df)
+            brief_daily_theme_df = build_daily_theme_snapshots(
+                active_catalog_df,
+                data_dir=active_catalog_dir,
+                mode=multi_day_mode,
+                source_mode="SAMPLE" if sample_mode else "REAL",
                 as_of_trade_date=selected_snapshot_date or header_date,
-                as_of_captured_time=latest_time,
             )
-            brief_research_snapshot_section = render_theme_research_snapshot_section(brief_provenance_evidence)
-            if not validate_theme_evidence_text(brief_research_snapshot_section):
-                extra_brief_sections.append(brief_research_snapshot_section)
-            brief_provenance_section = render_brief_provenance_section(brief_provenance_evidence)
-            if not validate_theme_evidence_text(brief_provenance_section):
-                extra_brief_sections.append(brief_provenance_section)
-            if include_extended_brief:
-                try:
-                    brief_dynamics_cube = build_theme_observation_cube(
-                        taxonomy=taxonomy,
-                        source_mode=active_source_mode,
-                        data_dir=active_catalog_dir,
-                        as_of_trade_date=selected_snapshot_date or header_date,
-                    )
-                    brief_dynamics_evidence = build_theme_dynamics_evidence(
-                        brief_dynamics_cube,
-                        theme_name=brief_provenance_theme,
-                        source_mode=active_source_mode,
-                        calculation_mode=theme_mode if display_mode == "基金观察池" else "strict_representative",
-                        taxonomy=taxonomy,
-                        data_dir=active_catalog_dir,
-                    )
-                    brief_dynamics_section = render_theme_dynamics_brief_section(brief_dynamics_evidence)
-                    if not validate_theme_dynamics_text(brief_dynamics_section):
-                        extra_brief_sections.append(brief_dynamics_section)
-                    brief_regime_evidence = build_theme_regime_evidence(
-                        theme_name=brief_provenance_theme,
-                        source_mode=active_source_mode,
-                        calculation_mode=theme_mode if display_mode == "基金观察池" else "strict_representative",
-                        taxonomy=taxonomy,
-                        data_dir=active_catalog_dir,
-                        cube_df=brief_dynamics_cube,
-                    )
-                    brief_regime_section = render_theme_regime_brief_section(brief_regime_evidence)
-                    if not validate_theme_regime_text(brief_regime_section):
-                        extra_brief_sections.append(brief_regime_section)
-                    relationship_theme_candidates = (
-                        radar_theme_df["theme_name"].dropna().astype(str).tolist()
-                        if not radar_theme_df.empty and "theme_name" in radar_theme_df.columns
-                        else []
-                    )
-                    relationship_theme_candidates = [item for item in dict.fromkeys(relationship_theme_candidates) if item != brief_provenance_theme]
-                    if relationship_theme_candidates:
-                        brief_relationship_bundle = build_theme_relationships_from_cube(
-                            brief_dynamics_cube,
-                            calculation_mode=theme_mode if display_mode == "基金观察池" else "strict_representative",
+            brief_multi_day_pool = build_multi_day_trend_pool(
+                calculate_multi_day_theme_metrics(brief_daily_theme_df), top_n=12
+            )
+            brief_multi_day_summary = summarize_multi_day_for_brief(
+                build_multi_day_trend_summary(brief_multi_day_pool), brief_multi_day_pool
+            )
+            brief_holding_summary = summarize_holding_pool_for_brief(fund_summary_df)
+            brief_coverage_summary = summarize_taxonomy_coverage_for_brief(coverage_report, taxonomy_consistency)
+            observation_brief = build_observation_brief(
+                brief_data_context,
+                brief_radar_summary,
+                brief_intraday_summary,
+                brief_multi_day_summary,
+                brief_holding_summary,
+                brief_coverage_summary,
+            )
+            brief_markdown = render_brief_markdown(observation_brief)
+            brief_forbidden_hits = validate_brief_text(brief_markdown)
+            st.markdown(
+                "<div class='concept-note'>本页将当前主题雷达、日内热点、多日趋势、持仓相关池和主题覆盖审计整合为观察简报。"
+                "内容仅解释已保存或已展示的资金流状态，不预测未来走势，不构成投资建议。观察简报不触发 AKShare 抓取，也不会写入 CSV。</div>",
+                unsafe_allow_html=True,
+            )
+            brief_template_modes = get_brief_template_modes()
+            default_brief_template = "作品集演示简报" if portfolio_mode else "标准简报"
+            brief_template_mode = st.selectbox(
+                "简报模板选择",
+                brief_template_modes,
+                index=brief_template_modes.index(default_brief_template),
+                key="brief_template_mode",
+                help="模板只影响 Markdown 展示结构，不改变主题雷达、日内热点、多日趋势或持仓相关池的计算结果。",
+            )
+            brief_metadata = build_brief_metadata(
+                selected_snapshot_date or header_date,
+                data_status,
+                theme_mode_label or "原始板块",
+                APP_VERSION,
+                source_label,
+            )
+            extra_brief_sections: list[str] = []
+            brief_theme_options = get_theme_observation_theme_options(watchlist_radar_df, radar_theme_df)
+            radar_selected_theme = st.session_state.get("theme_radar_evidence_theme")
+            brief_theme_index = (
+                brief_theme_options.index(radar_selected_theme)
+                if radar_selected_theme in brief_theme_options
+                else 0
+            )
+            if "brief_provenance_theme" in st.session_state:
+                brief_theme_index = None
+            brief_provenance_theme = (
+                st.selectbox(
+                    "选择简报主题证据",
+                    brief_theme_options,
+                    index=brief_theme_index,
+                    key="brief_provenance_theme",
+                    on_change=_mark_brief_theme_user_selected,
+                    help="首次打开时默认沿用主题雷达当前选择；该选择只决定简报中展示哪一个主题的观察证据，不改变主题雷达或其他计算。",
+                )
+                if brief_theme_options
+                else None
+            )
+            with st.expander("可选：本地 Warehouse 历史摘要", expanded=False):
+                include_theme_history_brief = st.checkbox(
+                    "在简报中附加主题历史摘要",
+                    value=False,
+                    key="brief_include_theme_history",
+                    help="只读读取本地 warehouse 中已有主题历史；不会自动重建 warehouse，也不会写 SQLite 或 CSV。",
+                )
+                st.caption("未勾选时，简报仍会保留当前主题观察、来源口径和可用的扩展证据。")
+            include_extended_brief = st.checkbox(
+                "附加扩展证据（动态、结构、关系与稳健性，耗时较长）",
+                value=False,
+                key="brief_include_extended_evidence",
+            )
+            if brief_provenance_theme:
+                brief_provenance_evidence = build_theme_observation_evidence(
+                    raw_latest_df,
+                    brief_provenance_theme,
+                    theme_mode=theme_mode if display_mode == "基金观察池" else "strict_representative",
+                    taxonomy=taxonomy,
+                    source_mode=active_source_mode,
+                    manifest_df=active_history_manifest_df,
+                    as_of_trade_date=selected_snapshot_date or header_date,
+                    as_of_captured_time=latest_time,
+                )
+                brief_research_snapshot_section = render_theme_research_snapshot_section(brief_provenance_evidence)
+                if not validate_theme_evidence_text(brief_research_snapshot_section):
+                    extra_brief_sections.append(brief_research_snapshot_section)
+                brief_provenance_section = render_brief_provenance_section(brief_provenance_evidence)
+                if not validate_theme_evidence_text(brief_provenance_section):
+                    extra_brief_sections.append(brief_provenance_section)
+                if include_extended_brief:
+                    try:
+                        brief_dynamics_cube = build_theme_observation_cube(
+                            taxonomy=taxonomy,
                             source_mode=active_source_mode,
-                            taxonomy=taxonomy,
-                        )
-                        brief_relationship_evidence = build_theme_relationship_evidence(
-                            brief_relationship_bundle.get("pair_observations"),
-                            brief_provenance_theme,
-                            relationship_theme_candidates[0],
-                            taxonomy=taxonomy,
-                        )
-                        brief_relationship_section = render_theme_relationship_brief_section(brief_relationship_evidence)
-                        if not validate_theme_relationship_text(brief_relationship_section):
-                            extra_brief_sections.append(brief_relationship_section)
-                        brief_relationship_robustness = compare_relationship_specifications(
-                            brief_provenance_theme,
-                            relationship_theme_candidates[0],
-                            source_mode=active_source_mode,
-                            calculation_mode=theme_mode if display_mode == "基金观察池" else "strict_representative",
-                            bucket_minutes=(1, 5, 10),
-                            taxonomy=taxonomy,
                             data_dir=active_catalog_dir,
                             as_of_trade_date=selected_snapshot_date or header_date,
                         )
-                        same_sign_range = brief_relationship_robustness.get("same_sign_observed_share_range", {})
-                        aligned_range = brief_relationship_robustness.get("aligned_observation_count_range", {})
-                        date_range = brief_relationship_robustness.get("represented_trade_date_count_range", {})
-                        robustness_section = "\n".join(
-                            [
-                                "## 分析规格与证据充分度说明",
-                                "",
-                                f"- 主题对：`{brief_relationship_robustness.get('theme_pair')}`；source_mode：`{active_source_mode}`。",
-                                "- 规格范围：预声明 1/5/10 分钟 captured-time bucket，默认物化策略保持 `latest_valid_snapshot_in_bucket`。",
-                                f"- aligned observations 区间：{aligned_range.get('min')}–{aligned_range.get('max')}；represented trade dates 区间：{date_range.get('min')}–{date_range.get('max')}。",
-                                f"- same-sign observed share 区间：{same_sign_range.get('min')}–{same_sign_range.get('max')}；该区间只描述已评估规格下的历史观察差异。",
-                                "- 以上不构成置信分数，不是显著性检验，也不预测未来走势。",
-                            ]
+                        brief_dynamics_evidence = build_theme_dynamics_evidence(
+                            brief_dynamics_cube,
+                            theme_name=brief_provenance_theme,
+                            source_mode=active_source_mode,
+                            calculation_mode=theme_mode if display_mode == "基金观察池" else "strict_representative",
+                            taxonomy=taxonomy,
+                            data_dir=active_catalog_dir,
                         )
-                        if active_source_mode == "SAMPLE":
-                            robustness_section += "\n- SAMPLE 说明：该稳健性说明基于合成演示数据，不代表真实行情。"
-                        if not validate_analytical_robustness_text(robustness_section):
-                            extra_brief_sections.append(robustness_section)
-                except Exception:
-                    extended_evidence_notice = render_theme_extended_evidence_unavailable_section(brief_provenance_theme)
-                    if not validate_theme_evidence_text(extended_evidence_notice):
-                        extra_brief_sections.append(extended_evidence_notice)
-                    render_compact_notice(
-                        "部分扩展主题证据暂不可用",
-                        "基础主题观察和数据来源口径仍可生成；本次简报会明确记录缺失的动态、结构或关系证据。",
-                        tone="warning",
-                    )
-            else:
-                extra_brief_sections.append("## 扩展证据未运行\n\n本次未运行动态、结构、关系及稳健性分析；不代表这些证据已通过校验。基础主题观察和来源口径保留。")
-                st.caption("扩展证据未运行；本次简报保留基础主题观察与来源口径。")
-        theme_history_brief_section = ""
-        theme_history_brief_compliance = {
-            "forbidden_hits": [],
-            "compliance_label": "未启用",
-            "compliance_reason": "未启用 Warehouse 主题历史摘要。",
-        }
-        theme_history_brief_context = {}
-        if include_theme_history_brief:
-            brief_history_conn = None
-            try:
-                brief_history_conn, brief_history_status = load_warehouse_if_exists(warehouse_path)
-                if brief_history_conn is None:
-                    render_compact_notice(
-                        "主题历史摘要暂不可用",
-                        "当前未创建本地 warehouse，观察简报仍可正常生成。可运行 python tools/rebuild_local_warehouse.py --include-sample --clear 后加入主题历史摘要。",
-                        tone="info",
-                    )
-                    theme_history_brief_context = build_theme_history_brief_context(
-                        None,
-                        source_type="SAMPLE" if data_status == "SAMPLE" else "LOCAL",
-                        theme_mode="代表口径",
-                    )
+                        brief_dynamics_section = render_theme_dynamics_brief_section(brief_dynamics_evidence)
+                        if not validate_theme_dynamics_text(brief_dynamics_section):
+                            extra_brief_sections.append(brief_dynamics_section)
+                        brief_regime_evidence = build_theme_regime_evidence(
+                            theme_name=brief_provenance_theme,
+                            source_mode=active_source_mode,
+                            calculation_mode=theme_mode if display_mode == "基金观察池" else "strict_representative",
+                            taxonomy=taxonomy,
+                            data_dir=active_catalog_dir,
+                            cube_df=brief_dynamics_cube,
+                        )
+                        brief_regime_section = render_theme_regime_brief_section(brief_regime_evidence)
+                        if not validate_theme_regime_text(brief_regime_section):
+                            extra_brief_sections.append(brief_regime_section)
+                        relationship_theme_candidates = (
+                            radar_theme_df["theme_name"].dropna().astype(str).tolist()
+                            if not radar_theme_df.empty and "theme_name" in radar_theme_df.columns
+                            else []
+                        )
+                        relationship_theme_candidates = [item for item in dict.fromkeys(relationship_theme_candidates) if item != brief_provenance_theme]
+                        if relationship_theme_candidates:
+                            brief_relationship_bundle = build_theme_relationships_from_cube(
+                                brief_dynamics_cube,
+                                calculation_mode=theme_mode if display_mode == "基金观察池" else "strict_representative",
+                                source_mode=active_source_mode,
+                                taxonomy=taxonomy,
+                            )
+                            brief_relationship_evidence = build_theme_relationship_evidence(
+                                brief_relationship_bundle.get("pair_observations"),
+                                brief_provenance_theme,
+                                relationship_theme_candidates[0],
+                                taxonomy=taxonomy,
+                            )
+                            brief_relationship_section = render_theme_relationship_brief_section(brief_relationship_evidence)
+                            if not validate_theme_relationship_text(brief_relationship_section):
+                                extra_brief_sections.append(brief_relationship_section)
+                            brief_relationship_robustness = compare_relationship_specifications(
+                                brief_provenance_theme,
+                                relationship_theme_candidates[0],
+                                source_mode=active_source_mode,
+                                calculation_mode=theme_mode if display_mode == "基金观察池" else "strict_representative",
+                                bucket_minutes=(1, 5, 10),
+                                taxonomy=taxonomy,
+                                data_dir=active_catalog_dir,
+                                as_of_trade_date=selected_snapshot_date or header_date,
+                            )
+                            same_sign_range = brief_relationship_robustness.get("same_sign_observed_share_range", {})
+                            aligned_range = brief_relationship_robustness.get("aligned_observation_count_range", {})
+                            date_range = brief_relationship_robustness.get("represented_trade_date_count_range", {})
+                            robustness_section = "\n".join(
+                                [
+                                    "## 分析规格与证据充分度说明",
+                                    "",
+                                    f"- 主题对：`{brief_relationship_robustness.get('theme_pair')}`；source_mode：`{active_source_mode}`。",
+                                    "- 规格范围：预声明 1/5/10 分钟 captured-time bucket，默认物化策略保持 `latest_valid_snapshot_in_bucket`。",
+                                    f"- aligned observations 区间：{aligned_range.get('min')}–{aligned_range.get('max')}；represented trade dates 区间：{date_range.get('min')}–{date_range.get('max')}。",
+                                    f"- same-sign observed share 区间：{same_sign_range.get('min')}–{same_sign_range.get('max')}；该区间只描述已评估规格下的历史观察差异。",
+                                    "- 以上不构成置信分数，不是显著性检验，也不预测未来走势。",
+                                ]
+                            )
+                            if active_source_mode == "SAMPLE":
+                                robustness_section += "\n- SAMPLE 说明：该稳健性说明基于合成演示数据，不代表真实行情。"
+                            if not validate_analytical_robustness_text(robustness_section):
+                                extra_brief_sections.append(robustness_section)
+                    except Exception:
+                        extended_evidence_notice = render_theme_extended_evidence_unavailable_section(brief_provenance_theme)
+                        if not validate_theme_evidence_text(extended_evidence_notice):
+                            extra_brief_sections.append(extended_evidence_notice)
+                        render_compact_notice(
+                            "部分扩展主题证据暂不可用",
+                            "基础主题观察和数据来源口径仍可生成；本次简报会明确记录缺失的动态、结构或关系证据。",
+                            tone="warning",
+                        )
                 else:
-                    brief_history_source = "SAMPLE" if data_status == "SAMPLE" else "LOCAL"
-                    brief_history_mode = normalize_theme_history_mode("代表口径")
-                    brief_sector_history = load_sector_history_from_warehouse(
-                        brief_history_conn,
-                        source_type=brief_history_source,
-                        end_date=selected_snapshot_date or header_date,
-                        latest_per_day=True,
-                    )
-                    brief_theme_history = build_theme_history_from_sector_history(
-                        brief_sector_history,
-                        taxonomy,
-                        theme_mode=brief_history_mode,
-                    )
-                    brief_history_summary = summarize_theme_history(brief_theme_history, top_n=5)
-                    brief_history_quality = build_theme_history_quality_report(brief_sector_history, brief_theme_history)
-                    brief_history_visual = build_theme_history_visual_summary(brief_theme_history, top_n=5)
-                    theme_history_brief_context = build_theme_history_brief_context(
-                        brief_history_summary,
-                        brief_history_quality,
-                        brief_history_visual,
-                        source_type=brief_history_source,
-                        theme_mode=brief_history_mode,
-                        latest_per_day=True,
-                    )
-                    theme_history_brief_section = render_theme_history_brief_section(theme_history_brief_context)
-                    theme_history_brief_compliance = build_theme_history_brief_compliance_report(theme_history_brief_section)
-                    extra_brief_sections.append(theme_history_brief_section)
-            except Exception as exc:
-                render_compact_notice("主题历史摘要读取失败", f"读取 warehouse 主题历史摘要失败：{exc}", tone="warning")
-                theme_history_brief_context = build_theme_history_brief_context(None, source_type="ALL", theme_mode="代表口径")
-            finally:
-                safe_close_connection(brief_history_conn)
+                    extra_brief_sections.append("## 扩展证据未运行\n\n本次未运行动态、结构、关系及稳健性分析；不代表这些证据已通过校验。基础主题观察和来源口径保留。")
+                    st.caption("扩展证据未运行；本次简报保留基础主题观察与来源口径。")
+            theme_history_brief_section = ""
+            theme_history_brief_compliance = {
+                "forbidden_hits": [],
+                "compliance_label": "未启用",
+                "compliance_reason": "未启用 Warehouse 主题历史摘要。",
+            }
+            theme_history_brief_context = {}
+            if include_theme_history_brief:
+                brief_history_conn = None
+                try:
+                    brief_history_conn, brief_history_status = load_warehouse_if_exists(warehouse_path)
+                    if brief_history_conn is None:
+                        render_compact_notice(
+                            "主题历史摘要暂不可用",
+                            "当前未创建本地 warehouse，观察简报仍可正常生成。可运行 python tools/rebuild_local_warehouse.py --include-sample --clear 后加入主题历史摘要。",
+                            tone="info",
+                        )
+                        theme_history_brief_context = build_theme_history_brief_context(
+                            None,
+                            source_type="SAMPLE" if data_status == "SAMPLE" else "LOCAL",
+                            theme_mode="代表口径",
+                        )
+                    else:
+                        brief_history_source = "SAMPLE" if data_status == "SAMPLE" else "LOCAL"
+                        brief_history_mode = normalize_theme_history_mode("代表口径")
+                        brief_sector_history = load_sector_history_from_warehouse(
+                            brief_history_conn,
+                            source_type=brief_history_source,
+                            end_date=selected_snapshot_date or header_date,
+                            latest_per_day=True,
+                        )
+                        brief_theme_history = build_theme_history_from_sector_history(
+                            brief_sector_history,
+                            taxonomy,
+                            theme_mode=brief_history_mode,
+                        )
+                        brief_history_summary = summarize_theme_history(brief_theme_history, top_n=5)
+                        brief_history_quality = build_theme_history_quality_report(brief_sector_history, brief_theme_history)
+                        brief_history_visual = build_theme_history_visual_summary(brief_theme_history, top_n=5)
+                        theme_history_brief_context = build_theme_history_brief_context(
+                            brief_history_summary,
+                            brief_history_quality,
+                            brief_history_visual,
+                            source_type=brief_history_source,
+                            theme_mode=brief_history_mode,
+                            latest_per_day=True,
+                        )
+                        theme_history_brief_section = render_theme_history_brief_section(theme_history_brief_context)
+                        theme_history_brief_compliance = build_theme_history_brief_compliance_report(theme_history_brief_section)
+                        extra_brief_sections.append(theme_history_brief_section)
+                except Exception as exc:
+                    render_compact_notice("主题历史摘要读取失败", f"读取 warehouse 主题历史摘要失败：{exc}", tone="warning")
+                    theme_history_brief_context = build_theme_history_brief_context(None, source_type="ALL", theme_mode="代表口径")
+                finally:
+                    safe_close_connection(brief_history_conn)
 
-        brief_markdown_v2 = render_brief_markdown_with_extra_sections(
-            observation_brief,
-            template_mode=brief_template_mode,
-            metadata=brief_metadata,
-            extra_sections=extra_brief_sections,
-        )
-        brief_compliance = build_brief_compliance_report(brief_markdown_v2)
-        brief_structure = validate_brief_markdown_structure(brief_markdown_v2)
-        brief_v2_forbidden_hits = list(brief_compliance.get("forbidden_hits", [])) + list(
-            theme_history_brief_compliance.get("forbidden_hits", [])
-        )
-        brief_file_name = generate_brief_filename(selected_snapshot_date or header_date, brief_template_mode)
-        if data_status == "EMPTY":
-            render_first_run_guide("当前没有可用真实缓存或实时抓取暂不可用。")
-            st.markdown(
-                "<div class='rank-panel'><div class='rank-empty'>暂无可用真实缓存，简报当前仅能生成 EMPTY 数据说明。</div></div>",
-                unsafe_allow_html=True,
+            brief_markdown_v2 = render_brief_markdown_with_extra_sections(
+                observation_brief,
+                template_mode=brief_template_mode,
+                metadata=brief_metadata,
+                extra_sections=extra_brief_sections,
             )
-        if portfolio_mode:
-            render_compact_notice(
-                "作品集演示提示",
-                "简报正文会先做动作性表达检查；通过后才提供 Markdown 下载，适合用于项目展示和复盘记录。",
-                tone="success",
+            brief_compliance = build_brief_compliance_report(brief_markdown_v2)
+            brief_structure = validate_brief_markdown_structure(brief_markdown_v2)
+            brief_v2_forbidden_hits = list(brief_compliance.get("forbidden_hits", [])) + list(
+                theme_history_brief_compliance.get("forbidden_hits", [])
             )
-        if data_status == "SAMPLE" and is_portfolio_brief_mode(brief_template_mode):
-            render_compact_notice(
-                "SAMPLE 简报声明",
-                "当前作品集演示简报基于仓库内置合成样例数据生成，不代表真实行情。",
-                tone="warning",
+            brief_file_name = generate_brief_filename(selected_snapshot_date or header_date, brief_template_mode)
+            if data_status == "EMPTY":
+                render_first_run_guide("当前没有可用真实缓存或实时抓取暂不可用。")
+                st.markdown(
+                    "<div class='rank-panel'><div class='rank-empty'>暂无可用真实缓存，简报当前仅能生成 EMPTY 数据说明。</div></div>",
+                    unsafe_allow_html=True,
+                )
+            if portfolio_mode:
+                render_compact_notice(
+                    "作品集演示提示",
+                    "简报正文会先做动作性表达检查；通过后才提供 Markdown 下载，适合用于项目展示和复盘记录。",
+                    tone="success",
+                )
+            if data_status == "SAMPLE" and is_portfolio_brief_mode(brief_template_mode):
+                render_compact_notice(
+                    "SAMPLE 简报声明",
+                    "当前作品集演示简报基于仓库内置合成样例数据生成，不代表真实行情。",
+                    tone="warning",
+                )
+            render_brief_overview_cards(brief_data_context, observation_brief, brief_v2_forbidden_hits)
+            render_brief_template_meta_cards(brief_metadata, brief_compliance, brief_template_mode)
+            if include_theme_history_brief:
+                render_compact_notice(
+                    "Warehouse 主题历史摘要",
+                    theme_history_brief_context.get("data_notice")
+                    or "主题历史摘要只读读取已存在 warehouse；不会自动重建，也不会写 SQLite 或 CSV。",
+                    tone="warning" if "SAMPLE" in str(theme_history_brief_context.get("data_notice", "")) else "info",
+                )
+                if theme_history_brief_context.get("history_brief_available"):
+                    st.markdown("#### 主题历史摘要预览")
+                    for point in build_theme_history_brief_points(theme_history_brief_context):
+                        st.markdown(f"- {point}")
+                st.caption(
+                    f"主题历史摘要合规：{theme_history_brief_compliance.get('compliance_label', '--')} ｜ "
+                    f"{theme_history_brief_compliance.get('compliance_reason', '')}"
+                )
+            if not brief_structure.get("is_valid"):
+                render_compact_notice(
+                    "Markdown 结构检查",
+                    "；".join(brief_structure.get("warnings", [])) or "简报结构存在轻微缺失。",
+                    tone="warning",
+                )
+            render_observation_brief_cards(observation_brief)
+            render_brief_download(
+                brief_markdown_v2,
+                selected_snapshot_date or header_date,
+                brief_v2_forbidden_hits,
+                file_name=brief_file_name,
+                label="下载新版 Markdown 简报",
             )
-        render_brief_overview_cards(brief_data_context, observation_brief, brief_v2_forbidden_hits)
-        render_brief_template_meta_cards(brief_metadata, brief_compliance, brief_template_mode)
-        if include_theme_history_brief:
-            render_compact_notice(
-                "Warehouse 主题历史摘要",
-                theme_history_brief_context.get("data_notice")
-                or "主题历史摘要只读读取已存在 warehouse；不会自动重建，也不会写 SQLite 或 CSV。",
-                tone="warning" if "SAMPLE" in str(theme_history_brief_context.get("data_notice", "")) else "info",
-            )
-            if theme_history_brief_context.get("history_brief_available"):
-                st.markdown("#### 主题历史摘要预览")
-                for point in build_theme_history_brief_points(theme_history_brief_context):
-                    st.markdown(f"- {point}")
-            st.caption(
-                f"主题历史摘要合规：{theme_history_brief_compliance.get('compliance_label', '--')} ｜ "
-                f"{theme_history_brief_compliance.get('compliance_reason', '')}"
-            )
-        if not brief_structure.get("is_valid"):
-            render_compact_notice(
-                "Markdown 结构检查",
-                "；".join(brief_structure.get("warnings", [])) or "简报结构存在轻微缺失。",
-                tone="warning",
-            )
-        render_observation_brief_cards(observation_brief)
-        render_brief_download(
-            brief_markdown_v2,
-            selected_snapshot_date or header_date,
-            brief_v2_forbidden_hits,
-            file_name=brief_file_name,
-            label="下载新版 Markdown 简报",
-        )
 
     with tab_rank:
         render_rank_tables(latest_df)

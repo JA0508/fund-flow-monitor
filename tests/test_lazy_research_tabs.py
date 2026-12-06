@@ -2,6 +2,24 @@ import ast
 from pathlib import Path
 
 
+def test_full_brief_gate_contains_all_brief_reads_and_rendering():
+    tree = ast.parse(Path("app.py").read_text())
+    brief = next(n for n in ast.walk(tree) if isinstance(n, ast.With)
+                 and ast.unparse(n.items[0].context_expr) == "tab_brief")
+    assert len(brief.body) == 2
+    checkbox, gate = brief.body
+    assert isinstance(checkbox, ast.Assign)
+    assert ast.unparse(checkbox.value.func) == "st.checkbox"
+    assert any(k.arg == "value" and k.value.value is False
+               for k in checkbox.value.keywords)
+    assert isinstance(gate, ast.If)
+    assert ast.unparse(gate.test) == "enable_full_brief"
+    calls = {ast.unparse(n.func) for n in ast.walk(gate) if isinstance(n, ast.Call)}
+    assert {"build_observation_brief", "build_daily_theme_snapshots",
+            "load_warehouse_if_exists", "build_theme_observation_cube",
+            "render_brief_download"} <= calls
+
+
 def test_brief_does_not_supply_default_for_existing_session_selection():
     tree = ast.parse(Path("app.py").read_text())
     guards = [node for node in ast.walk(tree) if isinstance(node, ast.If)

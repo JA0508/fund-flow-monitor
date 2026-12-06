@@ -2,6 +2,29 @@ from datetime import date
 from pathlib import Path
 
 from streamlit.testing.v1 import AppTest
+from unittest.mock import patch
+
+
+def test_full_brief_requires_explicit_opt_in(monkeypatch):
+    from src import insight_brief as observation_brief
+
+    monkeypatch.setenv("FUND_FLOW_PUBLIC_DEMO", "1")
+    with patch.object(observation_brief, "build_observation_brief",
+                      wraps=observation_brief.build_observation_brief) as builder:
+        app = AppTest.from_file(Path(__file__).resolve().parents[1] / "app.py", default_timeout=120).run()
+        assert not app.exception
+        builder.assert_not_called()
+        assert any(item.label == "所选日期短简报" for item in app.expander)
+        assert not any(item.key == "brief_template_mode" for item in app.selectbox)
+        app.checkbox(key="enable_full_brief").check().run()
+        assert not app.exception
+        builder.assert_called_once()
+        builder.reset_mock()
+        app.checkbox(key="enable_full_brief").uncheck().run()
+        assert not app.exception
+        builder.assert_not_called()
+        assert any(item.label == "所选日期短简报" for item in app.expander)
+        assert not any(item.key == "brief_template_mode" for item in app.selectbox)
 
 
 def test_public_demo_rejects_stale_real_source_selection(monkeypatch):
