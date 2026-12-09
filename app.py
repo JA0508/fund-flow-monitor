@@ -107,6 +107,7 @@ from src.snapshot_catalog import (
     infer_view_data_status,
     load_snapshot_by_date,
 )
+from src.calendar_dates import available_calendar_dates
 from src.snapshot_quality import build_snapshot_quality_report
 from src.presentation import (
     build_demo_walkthrough_steps,
@@ -1060,25 +1061,30 @@ def main() -> None:
     )
     with calendar_tab:
         st.caption("SAMPLE 合成样例日期" if sample_mode else "本地真实缓存日期，不代表已验证的源行情日期。")
-        calendar_day = st.date_input(
-            "观察日期", value=pd.Timestamp(selected_snapshot_date or header_date).date(),
-            key="observation_calendar_day", on_change=_research_navigation_changed,
-        )
-        calendar_date = calendar_day.isoformat()
         calendar_catalog = sample_catalog_df if sample_mode else snapshot_catalog_df
-        calendar_dates = set(calendar_catalog["snapshot_date"].astype(str)) if not calendar_catalog.empty else set()
+        calendar_dates = available_calendar_dates(calendar_catalog, trade_date)
         st.caption("尚未接入经来源核实的事件清单；此处空白不表示当天没有事件。")
-        if calendar_date in calendar_dates:
+        st.caption("仅列出非未来、可读且包含行业记录和捕获时间的缓存；不代表来源资格或完整性已验证。")
+        if len(calendar_dates) < len(calendar_catalog):
+            st.warning("已排除未来、无效日期或不可用缓存（空文件、不可读、缺少行业记录或捕获时间）。")
+        if calendar_dates:
+            calendar_key = "calendar_sample_date" if sample_mode else "calendar_real_date"
+            if st.session_state.get(calendar_key) not in calendar_dates:
+                st.session_state[calendar_key] = (
+                    selected_snapshot_date if selected_snapshot_date in calendar_dates else calendar_dates[0]
+                )
+            calendar_date = st.selectbox(
+                "可用缓存日期", calendar_dates, key=calendar_key,
+                on_change=_research_navigation_changed,
+            )
             st.button(
                 "查看当天关注简报", key="open_calendar_brief",
                 on_click=_open_calendar_brief, args=(calendar_date, sample_mode),
             )
         else:
-            st.info("当天没有可用缓存，不能生成当天行情简报。")
-        cached_dates = pd.to_datetime(sorted(calendar_dates), errors="coerce")
-        past_dates = cached_dates[cached_dates <= pd.Timestamp(trade_date)]
-        if len(past_dates):
-            latest_cached_date = past_dates.max().strftime("%Y-%m-%d")
+            st.info("当前来源没有可用缓存，不能生成行情简报；不会使用其他来源补齐。")
+        if calendar_dates:
+            latest_cached_date = calendar_dates[0]
             st.button(
                 f"打开最近缓存简报 · {latest_cached_date}",
                 key="open_latest_calendar_brief",
